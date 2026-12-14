@@ -19,11 +19,15 @@ public interface InstallmentRepository extends JpaRepository<Installment, UUID> 
     @Query("select i from Installment i where i.id = :id")
     Optional<Installment> findByIdForUpdate(@Param("id") UUID id);
 
-    @Query("select i from Installment i where (:contractId is null or i.contractId = :contractId) " +
+    @Query("select i from Installment i, com.portfolio.contracts.contract.domain.Contract c " +
+            "where c.id = i.contractId " +
+            "and (:contractId is null or i.contractId = :contractId) " +
+            "and (:customerId is null or c.customerId = :customerId) " +
             "and (:status is null or i.status = :status) " +
             "and (:dueDateFrom is null or i.dueDate >= :dueDateFrom) " +
             "and (:dueDateTo is null or i.dueDate <= :dueDateTo)")
     Page<Installment> search(@Param("contractId") UUID contractId,
+                             @Param("customerId") UUID customerId,
                              @Param("status") InstallmentStatus status,
                              @Param("dueDateFrom") LocalDate dueDateFrom,
                              @Param("dueDateTo") LocalDate dueDateTo,

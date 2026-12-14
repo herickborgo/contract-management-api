@@ -44,7 +44,7 @@ public class IdempotencySupport {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void complete(String key, String operation, int responseStatus, String responseBody) {
         IdempotencyRecord record = repository.findForUpdate(key, operation)
                 .orElseThrow(() -> new IllegalStateException("Idempotency record not found for completion"));

@@ -33,11 +33,12 @@ public class InstallmentController {
 
     @GetMapping
     public ResponseEntity<Page<InstallmentResponse>> list(@RequestParam(required = false) UUID contractId,
+                                                          @RequestParam(required = false) UUID customerId,
                                                           @RequestParam(required = false) InstallmentStatus status,
                                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDateFrom,
                                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dueDateTo,
                                                           @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(installmentService.list(contractId, status, dueDateFrom, dueDateTo, pageable));
+        return ResponseEntity.ok(installmentService.list(contractId, customerId, status, dueDateFrom, dueDateTo, pageable));
     }
 
     @GetMapping("/overdue")
@@ -48,7 +49,7 @@ public class InstallmentController {
     @GetMapping("/due")
     public ResponseEntity<Page<InstallmentResponse>> due(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                                          @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(installmentService.list(null, null, date, date, pageable));
+        return ResponseEntity.ok(installmentService.list(null, null, null, date, date, pageable));
     }
 
     @GetMapping("/{id}/payments")

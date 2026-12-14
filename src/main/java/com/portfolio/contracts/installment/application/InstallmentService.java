@@ -44,8 +44,8 @@ public class InstallmentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<InstallmentResponse> list(UUID contractId, InstallmentStatus status, LocalDate dueDateFrom, LocalDate dueDateTo, Pageable pageable) {
-        Page<Installment> page = installmentRepository.search(contractId, status, dueDateFrom, dueDateTo, pageable);
+    public Page<InstallmentResponse> list(UUID contractId, UUID customerId, InstallmentStatus status, LocalDate dueDateFrom, LocalDate dueDateTo, Pageable pageable) {
+        Page<Installment> page = installmentRepository.search(contractId, customerId, status, dueDateFrom, dueDateTo, pageable);
         return page.map(i -> {
             BigDecimal paid = paymentRepository.sumConfirmedByInstallmentId(i.getId());
             return InstallmentResponse.from(applyOverdueView(i, paid), paid);
