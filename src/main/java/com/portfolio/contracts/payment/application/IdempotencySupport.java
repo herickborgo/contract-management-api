@@ -6,6 +6,7 @@ import com.portfolio.contracts.shared.exception.ConflictException;
 import com.portfolio.contracts.shared.exception.ErrorCode;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
@@ -20,7 +21,7 @@ public class IdempotencySupport {
         this.repository = repository;
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public IdempotencyRecord acquire(String key, String operation, String requestHash) {
         Optional<IdempotencyRecord> existing = repository.findForUpdate(key, operation);
         if (existing.isPresent()) {
@@ -43,7 +44,7 @@ public class IdempotencySupport {
         }
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void complete(String key, String operation, int responseStatus, String responseBody) {
         IdempotencyRecord record = repository.findForUpdate(key, operation)
                 .orElseThrow(() -> new IllegalStateException("Idempotency record not found for completion"));
@@ -52,6 +53,15 @@ public class IdempotencySupport {
         record.setResponseBody(responseBody);
         record.setCompletedAt(OffsetDateTime.now());
         repository.save(record);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void abort(String key, String operation) {
+        repository.findForUpdate(key, operation).ifPresent(record -> {
+            if ("IN_PROGRESS".equals(record.getStatus())) {
+                repository.delete(record);
+            }
+        });
     }
 
     private void validate(IdempotencyRecord record, String requestHash) {

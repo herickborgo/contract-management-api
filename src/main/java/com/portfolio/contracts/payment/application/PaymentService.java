@@ -72,32 +72,38 @@ public class PaymentService {
             return readStoredResponse(record);
         }
 
-        Installment installment = installmentRepository.findByIdForUpdate(request.getInstallmentId())
-                .orElseThrow(() -> new NotFoundException(ErrorCode.INSTALLMENT_NOT_FOUND, "Installment not found."));
-        if (installment.getStatus() == InstallmentStatus.PAID || installment.getStatus() == InstallmentStatus.RENEGOTIATED || installment.getStatus() == InstallmentStatus.CANCELLED) {
-            throw new BusinessException(ErrorCode.INSTALLMENT_NOT_PAYABLE, HttpStatus.CONFLICT, "Installment is not payable.");
+        try {
+            Installment installment = installmentRepository.findByIdForUpdate(request.getInstallmentId())
+                    .orElseThrow(() -> new NotFoundException(ErrorCode.INSTALLMENT_NOT_FOUND, "Installment not found."));
+            if (installment.getStatus() == InstallmentStatus.PAID || installment.getStatus() == InstallmentStatus.RENEGOTIATED || installment.getStatus() == InstallmentStatus.CANCELLED) {
+                throw new BusinessException(ErrorCode.INSTALLMENT_NOT_PAYABLE, HttpStatus.CONFLICT, "Installment is not payable.");
+            }
+            BigDecimal confirmed = paymentRepository.sumConfirmedByInstallmentId(installment.getId());
+            BigDecimal outstanding = installment.getAmount().subtract(confirmed);
+            if (request.getAmount().compareTo(outstanding) > 0) {
+                throw new BusinessException(ErrorCode.PAYMENT_AMOUNT_EXCEEDS_BALANCE, HttpStatus.CONFLICT, "Payment amount exceeds installment outstanding balance.");
+            }
+
+            Payment payment = new Payment();
+            payment.setInstallmentId(installment.getId());
+            payment.setAmount(request.getAmount().setScale(2));
+            payment.setPaymentDate(request.getPaymentDate());
+            payment.setExternalReference(request.getExternalReference());
+            payment.setStatus(PaymentStatus.CONFIRMED);
+            Payment saved = paymentRepository.save(payment);
+
+            installmentService.refreshInstallmentStatus(installment);
+            contractService.recalculateContractStatus(installment.getContractId());
+            auditService.record("PAYMENT", saved.getId(), "PAYMENT_CONFIRMED", null);
+
+            PaymentResponse response = PaymentResponse.from(saved);
+            idempotencySupport.complete(idempotencyKey, PAYMENT_OPERATION, 201, writeJson(response));
+            return response;
+        } catch (RuntimeException e) {
+            // Allow a client to retry after transient failures; completed keys remain stored.
+            idempotencySupport.abort(idempotencyKey, PAYMENT_OPERATION);
+            throw e;
         }
-        BigDecimal confirmed = paymentRepository.sumConfirmedByInstallmentId(installment.getId());
-        BigDecimal outstanding = installment.getAmount().subtract(confirmed);
-        if (request.getAmount().compareTo(outstanding) > 0) {
-            throw new BusinessException(ErrorCode.PAYMENT_AMOUNT_EXCEEDS_BALANCE, HttpStatus.CONFLICT, "Payment amount exceeds installment outstanding balance.");
-        }
-
-        Payment payment = new Payment();
-        payment.setInstallmentId(installment.getId());
-        payment.setAmount(request.getAmount().setScale(2));
-        payment.setPaymentDate(request.getPaymentDate());
-        payment.setExternalReference(request.getExternalReference());
-        payment.setStatus(PaymentStatus.CONFIRMED);
-        Payment saved = paymentRepository.save(payment);
-
-        installmentService.refreshInstallmentStatus(installment);
-        contractService.recalculateContractStatus(installment.getContractId());
-        auditService.record("PAYMENT", saved.getId(), "PAYMENT_CONFIRMED", null);
-
-        PaymentResponse response = PaymentResponse.from(saved);
-        idempotencySupport.complete(idempotencyKey, PAYMENT_OPERATION, 201, writeJson(response));
-        return response;
     }
 
     @Transactional(readOnly = true)
