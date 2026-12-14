@@ -13,13 +13,11 @@ import com.portfolio.contracts.payment.application.dto.PaymentResponse;
 import com.portfolio.contracts.payment.domain.IdempotencyRecord;
 import com.portfolio.contracts.payment.domain.Payment;
 import com.portfolio.contracts.payment.domain.PaymentStatus;
-import com.portfolio.contracts.payment.infrastructure.IdempotencyRecordRepository;
 import com.portfolio.contracts.payment.infrastructure.PaymentRepository;
 import com.portfolio.contracts.shared.exception.BusinessException;
 import com.portfolio.contracts.shared.exception.ConflictException;
 import com.portfolio.contracts.shared.exception.ErrorCode;
 import com.portfolio.contracts.shared.exception.NotFoundException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -32,7 +30,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -42,26 +39,26 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final InstallmentRepository installmentRepository;
-    private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final InstallmentService installmentService;
     private final ContractService contractService;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
+    private final IdempotencySupport idempotencySupport;
 
     public PaymentService(PaymentRepository paymentRepository,
                           InstallmentRepository installmentRepository,
-                          IdempotencyRecordRepository idempotencyRecordRepository,
                           InstallmentService installmentService,
                           ContractService contractService,
                           AuditService auditService,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          IdempotencySupport idempotencySupport) {
         this.paymentRepository = paymentRepository;
         this.installmentRepository = installmentRepository;
-        this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.installmentService = installmentService;
         this.contractService = contractService;
         this.auditService = auditService;
         this.objectMapper = objectMapper;
+        this.idempotencySupport = idempotencySupport;
     }
 
     @Transactional
@@ -70,8 +67,8 @@ public class PaymentService {
             throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REQUIRED, HttpStatus.BAD_REQUEST, "Idempotency-Key header is required.");
         }
         String hash = hashRequest(request);
-        IdempotencyRecord record = acquireIdempotencyRecord(idempotencyKey, hash);
-        if (record.getStatus().equals("COMPLETED")) {
+        IdempotencyRecord record = idempotencySupport.acquire(idempotencyKey, PAYMENT_OPERATION, hash);
+        if ("COMPLETED".equals(record.getStatus())) {
             return readStoredResponse(record);
         }
 
@@ -99,11 +96,7 @@ public class PaymentService {
         auditService.record("PAYMENT", saved.getId(), "PAYMENT_CONFIRMED", null);
 
         PaymentResponse response = PaymentResponse.from(saved);
-        record.setStatus("COMPLETED");
-        record.setResponseStatus(201);
-        record.setResponseBody(writeJson(response));
-        record.setCompletedAt(OffsetDateTime.now());
-        idempotencyRecordRepository.save(record);
+        idempotencySupport.complete(idempotencyKey, PAYMENT_OPERATION, 201, writeJson(response));
         return response;
     }
 
@@ -135,38 +128,6 @@ public class PaymentService {
         contractService.recalculateContractStatus(installment.getContractId());
         auditService.record("PAYMENT", saved.getId(), "PAYMENT_REVERSED", reason == null ? null : java.util.Collections.singletonMap("reason", reason));
         return PaymentResponse.from(saved);
-    }
-
-    private IdempotencyRecord acquireIdempotencyRecord(String key, String hash) {
-        Optional<IdempotencyRecord> existing = idempotencyRecordRepository.findForUpdate(key, PAYMENT_OPERATION);
-        if (existing.isPresent()) {
-            IdempotencyRecord record = existing.get();
-            if (!record.getRequestHash().equals(hash)) {
-                throw new ConflictException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT, "Idempotency-Key was already used with a different request payload.");
-            }
-            if ("IN_PROGRESS".equals(record.getStatus())) {
-                throw new ConflictException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT, "A request with this Idempotency-Key is already in progress.");
-            }
-            return record;
-        }
-        IdempotencyRecord record = new IdempotencyRecord();
-        record.setIdempotencyKey(key);
-        record.setOperation(PAYMENT_OPERATION);
-        record.setRequestHash(hash);
-        record.setStatus("IN_PROGRESS");
-        try {
-            return idempotencyRecordRepository.saveAndFlush(record);
-        } catch (DataIntegrityViolationException e) {
-            IdempotencyRecord concurrent = idempotencyRecordRepository.findForUpdate(key, PAYMENT_OPERATION)
-                    .orElseThrow(() -> e);
-            if (!concurrent.getRequestHash().equals(hash)) {
-                throw new ConflictException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT, "Idempotency-Key was already used with a different request payload.");
-            }
-            if (!"COMPLETED".equals(concurrent.getStatus())) {
-                throw new ConflictException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT, "A request with this Idempotency-Key is already in progress.");
-            }
-            return concurrent;
-        }
     }
 
     private PaymentResponse readStoredResponse(IdempotencyRecord record) {
