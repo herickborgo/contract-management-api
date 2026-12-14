@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+app:
+  security:
+    jwt:
+      secret: test-secret-test-secret-test-secret-32
+      expiration-seconds: 3600
+logging:
+  level:
+    root: WARN
