@@ -1,7 +1,9 @@
 package com.portfolio.contracts.payment.domain;
 
 import jakarta.persistence.*;
-import com.portfolio.contracts.shared.config.JsonbConverter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -20,6 +22,7 @@ public class IdempotencyRecord {
     private String status;
     @Column(name = "response_status")
     private Integer responseStatus;
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "response_body", columnDefinition = "jsonb")
     private String responseBody;
     @Column(name = "created_at", nullable = false)

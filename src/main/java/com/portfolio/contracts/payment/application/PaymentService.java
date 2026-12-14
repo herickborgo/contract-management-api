@@ -18,6 +18,7 @@ import com.portfolio.contracts.shared.exception.BusinessException;
 import com.portfolio.contracts.shared.exception.ConflictException;
 import com.portfolio.contracts.shared.exception.ErrorCode;
 import com.portfolio.contracts.shared.exception.NotFoundException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
-
 import java.util.UUID;
 
 @Service
@@ -90,7 +90,7 @@ public class PaymentService {
             payment.setPaymentDate(request.getPaymentDate());
             payment.setExternalReference(request.getExternalReference());
             payment.setStatus(PaymentStatus.CONFIRMED);
-            Payment saved = paymentRepository.save(payment);
+            Payment saved = paymentRepository.saveAndFlush(payment);
 
             installmentService.refreshInstallmentStatus(installment);
             contractService.recalculateContractStatus(installment.getContractId());
@@ -99,8 +99,10 @@ public class PaymentService {
             PaymentResponse response = PaymentResponse.from(saved);
             idempotencySupport.complete(idempotencyKey, PAYMENT_OPERATION, 201, writeJson(response));
             return response;
+        } catch (DataIntegrityViolationException e) {
+            idempotencySupport.abort(idempotencyKey, PAYMENT_OPERATION);
+            throw new ConflictException(ErrorCode.IDEMPOTENCY_KEY_CONFLICT, "Payment could not be processed due to a uniqueness conflict.");
         } catch (RuntimeException e) {
-            // Allow a client to retry after transient failures; completed keys remain stored.
             idempotencySupport.abort(idempotencyKey, PAYMENT_OPERATION);
             throw e;
         }
