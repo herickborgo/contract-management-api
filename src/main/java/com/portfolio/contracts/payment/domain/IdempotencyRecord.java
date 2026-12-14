@@ -1,6 +1,6 @@
 package com.portfolio.contracts.payment.domain;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import com.portfolio.contracts.shared.config.JsonbConverter;
 import java.time.OffsetDateTime;
 import java.util.UUID;

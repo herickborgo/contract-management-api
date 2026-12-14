@@ -1,6 +1,6 @@
 package com.portfolio.contracts.contract.domain;
 
-import javax.persistence.*;
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;

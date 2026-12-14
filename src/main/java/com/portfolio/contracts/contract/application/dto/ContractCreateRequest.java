@@ -1,6 +1,6 @@
 package com.portfolio.contracts.contract.application.dto;
 
-import javax.validation.constraints.*;
+import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;

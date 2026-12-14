@@ -4,7 +4,7 @@ import com.portfolio.contracts.payment.domain.IdempotencyRecord;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
-import javax.persistence.LockModeType;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 

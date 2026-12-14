@@ -2,12 +2,12 @@
 
 API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e renegociações.
 
-> Implementação MVP baseada em `spec.md`. O ambiente local usado para este bootstrap tinha Java 8/Maven; por isso o projeto foi inicializado com Spring Boot 2.7.x (Java 8) para garantir execução local. A migração para a versão alvo da spec (Java 25/Spring Boot 3.x) deve ser feita como evolução.
+> Implementação baseada em `spec.md` (Java 25, Spring Boot, PostgreSQL).
 
 ## Stack
 
-- Java 8+ (código compatível; alvo da spec: Java 25)
-- Spring Boot 2.7, Spring Web/Data JPA/Security/Validation/Actuator
+- Java 25
+- Spring Boot 3 (Web, Data JPA, Security, Validation, Actuator)
 - PostgreSQL 16
 - Flyway
 - JUnit 5, Mockito, Testcontainers
@@ -17,7 +17,7 @@ API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e reneg
 
 ### Pré-requisitos
 - Docker e Docker Compose
-- (Opcional para build local) JDK 8+ e Maven 3.9+
+- (Opcional para build local) JDK 25 e Maven 3.9+
 
 ### Subir com Docker Compose
 
@@ -62,4 +62,4 @@ Os testes de integração usam Testcontainers e exigem Docker.
 
 ## Status
 
-Bootstrap inicial + schema + base de segurança/erros. Os módulos de domínio serão implementados em commits incrementais.
+MVP em implementação incremental (clientes, contratos, parcelas, pagamentos, renegociação, auditoria, segurança JWT, idempotência).

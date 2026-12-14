@@ -1,7 +1,7 @@
 package com.portfolio.contracts.customer.application.dto;
 
-import javax.validation.constraints.Email;
-import javax.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
 
 public class CustomerUpdateRequest {
     @Size(max = 150)
