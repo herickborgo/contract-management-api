@@ -1,34 +1,65 @@
 # Contract Management API
 
-API REST para gerenciamento de contratos financeiros, parcelas, pagamentos e renegociações.
+API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e renegociações.
 
-## Objetivo
+> Implementação MVP baseada em `spec.md`. O ambiente local usado para este bootstrap tinha Java 8/Maven; por isso o projeto foi inicializado com Spring Boot 2.7.x (Java 8) para garantir execução local. A migração para a versão alvo da spec (Java 25/Spring Boot 3.x) deve ser feita como evolução.
 
-Desenvolver uma solução backend que simula operações de uma plataforma financeira, aplicando conceitos de arquitetura modular, consistência transacional, concorrência, segurança e otimização de consultas SQL.
+## Stack
 
-## Principais funcionalidades
+- Java 8+ (código compatível; alvo da spec: Java 25)
+- Spring Boot 2.7, Spring Web/Data JPA/Security/Validation/Actuator
+- PostgreSQL 16
+- Flyway
+- JUnit 5, Mockito, Testcontainers
+- Docker / Docker Compose
 
-- Gestão de clientes e contratos.
-- Geração e acompanhamento de parcelas.
-- Registro e estorno de pagamentos.
-- Controle de idempotência.
-- Renegociação de contratos.
-- Auditoria de operações.
-- Autenticação e autorização.
+## Execução local
 
-## Tecnologias
+### Pré-requisitos
+- Docker e Docker Compose
+- (Opcional para build local) JDK 8+ e Maven 3.9+
 
-Java 25, Spring Boot, Spring Data JPA, Spring Security, PostgreSQL, Flyway, Docker, JUnit 5, Mockito e Testcontainers.
+### Subir com Docker Compose
 
-## Diferenciais técnicos
+```bash
+docker compose up --build
+```
 
-- Controle de concorrência em operações financeiras.
-- Integridade e consistência dos dados.
-- Transações com rollback.
-- Consultas SQL otimizadas.
-- Testes automatizados.
-- Ambiente reproduzível com Docker Compose.
+A API ficará em `http://localhost:8080`.
 
-## Execução
+### Variáveis de ambiente
 
-Instruções para executar a aplicação localmente disponíveis neste repositório.
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/contracts` | JDBC URL |
+| `DB_USERNAME` | `contracts` | Usuário do banco |
+| `DB_PASSWORD` | `contracts` | Senha do banco |
+| `JWT_SECRET` | (dev default) | Segredo JWT (mín. 32 bytes) |
+| `JWT_EXPIRATION_SECONDS` | `3600` | Expiração do token |
+| `SERVER_PORT` | `8080` | Porta HTTP |
+
+### Autenticação (demo)
+
+`POST /api/v1/auth/login`
+
+```json
+{"username":"admin","password":"admin123"}
+```
+
+Usuários demo: `admin/admin123` (ADMIN), `operator/operator123` (OPERATOR), `consultant/consultant123` (CONSULTANT).
+
+### Swagger
+
+- `http://localhost:8080/swagger-ui.html`
+
+### Testes
+
+```bash
+mvn test
+```
+
+Os testes de integração usam Testcontainers e exigem Docker.
+
+## Status
+
+Bootstrap inicial + schema + base de segurança/erros. Os módulos de domínio serão implementados em commits incrementais.
