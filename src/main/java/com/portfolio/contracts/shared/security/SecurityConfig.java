@@ -1,6 +1,6 @@
 package com.portfolio.contracts.shared.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.shared.exception.ErrorCode;
 import com.portfolio.contracts.shared.exception.ErrorResponse;
 import org.springframework.context.annotation.Bean;

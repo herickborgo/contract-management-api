@@ -1,7 +1,7 @@
 package com.portfolio.contracts.audit.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.audit.domain.AuditLog;
 import com.portfolio.contracts.audit.infrastructure.AuditLogRepository;
 import com.portfolio.contracts.shared.security.AuthenticatedUser;
@@ -46,7 +46,7 @@ public class AuditService {
         if (details == null) return null;
         try {
             return objectMapper.writeValueAsString(details);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return String.valueOf(details);
         }
     }

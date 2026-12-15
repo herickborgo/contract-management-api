@@ -7,7 +7,7 @@ Implementação baseada em `docs/spec.md` (Java 25, Spring Boot, PostgreSQL).
 ## Stack
 
 - Java 25
-- Spring Boot 3 (Web, Data JPA, Security, Validation, Actuator)
+- Spring Boot 4.2 (Web MVC, Data JPA, Security, Validation, Actuator)
 - PostgreSQL 16
 - Flyway
 - JUnit 5, Mockito, Testcontainers
