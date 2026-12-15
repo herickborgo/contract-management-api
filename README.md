@@ -2,7 +2,7 @@
 
 API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e renegociações.
 
-Implementação baseada em `spec.md` (Java 25, Spring Boot, PostgreSQL).
+Implementação baseada em `docs/spec.md` (Java 25, Spring Boot, PostgreSQL).
 
 ## Stack
 
