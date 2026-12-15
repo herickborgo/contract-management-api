@@ -35,4 +35,7 @@ public interface InstallmentRepository extends JpaRepository<Installment, UUID> 
 
     @Query("select i from Installment i where i.status in ('PENDING','PARTIALLY_PAID','OVERDUE') and i.dueDate < :today")
     Page<Installment> findOverdue(@Param("today") LocalDate today, Pageable pageable);
+
+    @Query("select i from Installment i where i.status in ('PENDING','PARTIALLY_PAID') and i.dueDate < :today")
+    List<Installment> findCandidatesForOverdue(@Param("today") LocalDate today);
 }
