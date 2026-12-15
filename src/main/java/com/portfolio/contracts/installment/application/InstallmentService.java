@@ -70,6 +70,13 @@ public class InstallmentService {
 
     @Transactional
     public void refreshInstallmentStatus(Installment installment) {
+        // RENEGOTIATED and CANCELLED are terminal states: the debt was moved to another
+        // contract or the installment was cancelled. Recalculating from the payment
+        // balance would reopen it and allow the same debt to be charged twice.
+        if (installment.getStatus() == InstallmentStatus.RENEGOTIATED
+                || installment.getStatus() == InstallmentStatus.CANCELLED) {
+            return;
+        }
         BigDecimal paid = paymentRepository.sumConfirmedByInstallmentId(installment.getId());
         BigDecimal outstanding = installment.getAmount().subtract(paid == null ? BigDecimal.ZERO : paid);
         if (outstanding.compareTo(BigDecimal.ZERO) <= 0) {

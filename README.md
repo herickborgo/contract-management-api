@@ -89,4 +89,5 @@ Os testes de integração usam Testcontainers e exigem Docker.
 
 - Pagamentos/estornos/renegociações são transacionais e usam lock pessimista em registros críticos.
 - Regras de saldo são calculadas por pagamentos `CONFIRMED` (estornos preservados).
+- `RENEGOTIATED` e `CANCELLED` são estados terminais: não são recalculados a partir do saldo. O estorno pelo fluxo comum é recusado (`PAYMENT_NOT_REVERSIBLE`) quando a parcela ou o contrato está nesses estados; um estorno histórico exige fluxo dedicado que também ajuste a renegociação e o novo contrato. O registro de pagamento valida o status da parcela **e** do contrato pai.
 - Parcelas vencidas podem ser calculadas em leitura e também marcadas pelo serviço/scheduler de overdue (desabilitado por padrão).

@@ -126,6 +126,58 @@ class ContractFlowIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void reversalOfPaymentOnRenegotiatedInstallment_isRejectedAndDoesNotReopenDebt() throws Exception {
+        String token = login("admin", "admin123");
+        UUID customerId = createCustomer(token, "22345678904");
+        UUID contractId = createContract(token, customerId, new BigDecimal("1000.00"), 2, LocalDate.now().minusMonths(1));
+        UUID installmentId = firstInstallmentId(token, contractId);
+
+        MvcResult paymentResult = mockMvc.perform(post("/api/v1/payments")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", "reneg-reversal-pay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(paymentBody(installmentId, "400.00", "EXT-REN-REV")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID paymentId = UUID.fromString(objectMapper.readTree(paymentResult.getResponse().getContentAsString()).get("id").asText());
+
+        String renegBody = "{"
+                + "\"installmentCount\":2,"
+                + "\"firstDueDate\":\"" + LocalDate.now().plusMonths(1) + "\","
+                + "\"interestRate\":0.0"
+                + "}";
+        MvcResult renegResult = mockMvc.perform(post("/api/v1/contracts/" + contractId + "/renegotiations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(renegBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode reneg = objectMapper.readTree(renegResult.getResponse().getContentAsString());
+        UUID newContractId = UUID.fromString(reneg.get("newContractId").asText());
+        assertThat(reneg.get("originalBalance").asDouble()).isEqualTo(600.0);
+
+        mockMvc.perform(post("/api/v1/payments/" + paymentId + "/reverse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"duplicate\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAYMENT_NOT_REVERSIBLE"));
+
+        JsonNode oldInstallment = getInstallment(token, installmentId);
+        assertThat(oldInstallment.get("status").asText()).isEqualTo("RENEGOTIATED");
+        assertThat(getContract(token, contractId).get("status").asText()).isEqualTo("RENEGOTIATED");
+
+        mockMvc.perform(post("/api/v1/payments")
+                        .header("Authorization", "Bearer " + token)
+                        .header("Idempotency-Key", "reneg-reversal-retry")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(paymentBody(installmentId, "600.00", "EXT-RETRY")))
+                .andExpect(status().isConflict());
+
+        assertThat(getContract(token, newContractId).get("principalAmount").asDouble()).isEqualTo(600.0);
+    }
+
     private UUID installmentIdByNumber(String token, UUID contractId, int number) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/contracts/" + contractId + "/installments")
                         .header("Authorization", "Bearer " + token))

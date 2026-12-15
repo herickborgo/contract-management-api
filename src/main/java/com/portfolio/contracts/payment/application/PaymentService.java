@@ -4,6 +4,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.portfolio.contracts.audit.application.AuditService;
 import com.portfolio.contracts.contract.application.ContractService;
+import com.portfolio.contracts.contract.domain.Contract;
+import com.portfolio.contracts.contract.domain.ContractStatus;
 import com.portfolio.contracts.installment.application.InstallmentService;
 import com.portfolio.contracts.installment.domain.Installment;
 import com.portfolio.contracts.installment.domain.InstallmentStatus;
@@ -78,6 +80,10 @@ public class PaymentService {
             if (installment.getStatus() == InstallmentStatus.PAID || installment.getStatus() == InstallmentStatus.RENEGOTIATED || installment.getStatus() == InstallmentStatus.CANCELLED) {
                 throw new BusinessException(ErrorCode.INSTALLMENT_NOT_PAYABLE, HttpStatus.CONFLICT, "Installment is not payable.");
             }
+            Contract contract = contractService.findEntity(installment.getContractId());
+            if (contract.getStatus() == ContractStatus.RENEGOTIATED || contract.getStatus() == ContractStatus.CANCELLED) {
+                throw new BusinessException(ErrorCode.CONTRACT_NOT_PAYABLE, HttpStatus.CONFLICT, "Contract is not payable in its current status.");
+            }
             BigDecimal confirmed = paymentRepository.sumConfirmedByInstallmentId(installment.getId());
             BigDecimal outstanding = installment.getAmount().subtract(confirmed);
             if (request.getAmount().compareTo(outstanding) > 0) {
@@ -129,6 +135,15 @@ public class PaymentService {
         }
         Installment installment = installmentRepository.findByIdForUpdate(payment.getInstallmentId())
                 .orElseThrow(() -> new NotFoundException(ErrorCode.INSTALLMENT_NOT_FOUND, "Installment not found."));
+        if (installment.getStatus() == InstallmentStatus.RENEGOTIATED || installment.getStatus() == InstallmentStatus.CANCELLED) {
+            throw new BusinessException(ErrorCode.PAYMENT_NOT_REVERSIBLE, HttpStatus.CONFLICT,
+                    "Payment of a renegotiated or cancelled installment cannot be reversed through the standard flow.");
+        }
+        Contract contract = contractService.findEntity(installment.getContractId());
+        if (contract.getStatus() == ContractStatus.RENEGOTIATED || contract.getStatus() == ContractStatus.CANCELLED) {
+            throw new BusinessException(ErrorCode.PAYMENT_NOT_REVERSIBLE, HttpStatus.CONFLICT,
+                    "Payment of a renegotiated or cancelled contract cannot be reversed through the standard flow.");
+        }
 
         payment.setStatus(PaymentStatus.REVERSED);
         Payment saved = paymentRepository.save(payment);
