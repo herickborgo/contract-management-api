@@ -2,7 +2,7 @@
 
 API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e renegociações.
 
-> Implementação baseada em `spec.md` (Java 25, Spring Boot, PostgreSQL).
+Implementação baseada em `spec.md` (Java 25, Spring Boot, PostgreSQL).
 
 ## Stack
 
@@ -13,7 +13,7 @@ API REST para gerenciamento de clientes, contratos, parcelas, pagamentos e reneg
 - JUnit 5, Mockito, Testcontainers
 - Docker / Docker Compose
 
-## Execução local
+## Como executar
 
 ### Pré-requisitos
 - Docker e Docker Compose
@@ -37,8 +37,9 @@ A API ficará em `http://localhost:8080`.
 | `JWT_SECRET` | (dev default) | Segredo JWT (mín. 32 bytes) |
 | `JWT_EXPIRATION_SECONDS` | `3600` | Expiração do token |
 | `SERVER_PORT` | `8080` | Porta HTTP |
+| `APP_SCHEDULING_ENABLED` | `false` | Habilita scheduler de overdue |
 
-### Autenticação (demo)
+## Autenticação (demo)
 
 `POST /api/v1/auth/login`
 
@@ -48,18 +49,44 @@ A API ficará em `http://localhost:8080`.
 
 Usuários demo: `admin/admin123` (ADMIN), `operator/operator123` (OPERATOR), `consultant/consultant123` (CONSULTANT).
 
-### Swagger
+Use o token no header: `Authorization: Bearer <token>`.
+
+## Endpoints principais
+
+Base URL: `/api/v1`
+
+- Customers: `POST/GET/PATCH /customers`, `GET /customers/{id}/contracts`, `PATCH /customers/{id}/status`
+- Contracts: `POST/GET /contracts`, `GET /contracts/{id}/installments|balance|history`, `POST /contracts/{id}/cancel`, `POST /contracts/{id}/renegotiations`
+- Installments: `GET /installments`, `GET /installments/{id}`, `GET /installments/overdue`, `GET /installments/due?date=YYYY-MM-DD`, `GET /installments/{id}/payments`
+- Payments: `POST /payments` (header `Idempotency-Key` obrigatório), `GET /payments`, `GET /payments/{id}`, `POST /payments/{id}/reverse`
+- Renegotiations: `GET /renegotiations`, `GET /renegotiations/{id}`
+
+## Swagger
 
 - `http://localhost:8080/swagger-ui.html`
 
-### Testes
+## Testes
 
 ```bash
+export JAVA_HOME=/path/to/jdk-25
 mvn test
 ```
 
 Os testes de integração usam Testcontainers e exigem Docker.
 
-## Status
+## Idempotência
 
-MVP em implementação incremental (clientes, contratos, parcelas, pagamentos, renegociação, auditoria, segurança JWT, idempotência).
+- `POST /api/v1/payments` exige `Idempotency-Key`.
+- Mesma chave + mesmo payload retorna a resposta original.
+- Mesma chave + payload diferente retorna `409`.
+- A chave é persistida na tabela `idempotency_keys` (retenção/limpeza deve ser definida pela operação; ver `docs/performance.md` para notas).
+
+## Performance
+
+- Guia de massa sintética e consultas `EXPLAIN ANALYZE`: `docs/performance.md`.
+
+## Observações de implementação
+
+- Pagamentos/estornos/renegociações são transacionais e usam lock pessimista em registros críticos.
+- Regras de saldo são calculadas por pagamentos `CONFIRMED` (estornos preservados).
+- Parcelas vencidas podem ser calculadas em leitura e também marcadas pelo serviço/scheduler de overdue (desabilitado por padrão).
